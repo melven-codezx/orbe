@@ -3,6 +3,7 @@ package com.orbe.browser;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
@@ -26,7 +27,9 @@ import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.webkit.CookieManager;
+import android.webkit.MimeTypeMap;
 import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -44,6 +47,9 @@ import com.orbe.browser.ui.OrbeSwitch;
 
 import java.io.File;
 import java.util.Locale;
+import java.util.LinkedHashSet;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -60,6 +66,7 @@ public class MainActivity extends Activity {
     private static final String K_DARK_THEME = "dark_theme";
     private static final String K_FAB_X = "fab_x";
     private static final String K_FAB_Y = "fab_y";
+    private static final int REQ_FILE_CHOOSER = 1002;
 
     private static final String DESKTOP_CSS_JS =
             "(function(){try{if(window.__orbeDesk)return;window.__orbeDesk=1;"
@@ -87,6 +94,8 @@ public class MainActivity extends Activity {
     private boolean desktopMode;
     private boolean darkTheme;
     private boolean panelOpen;
+    private ValueCallback<Uri[]> filePathCallback;
+    private WebChromeClient.FileChooserParams pendingFileChooserParams;
     private ValueAnimator progressAnim;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -242,6 +251,16 @@ public class MainActivity extends Activity {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
                 animateProgress(newProgress);
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams chooserParams) {
+                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                filePathCallback = callback;
+                pendingFileChooserParams = chooserParams;
+                launchFileChooser(chooserParams);
+                return true;
             }
         });
         webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) ->
@@ -496,6 +515,84 @@ public class MainActivity extends Activity {
         scrim.animate().alpha(0f).setDuration(190)
                 .withEndAction(() -> scrim.setVisibility(View.GONE)).start();
         fab.setOpen(false);
+    }
+
+    // ---------------------------------------------------------------- file chooser
+
+    private void launchFileChooser(WebChromeClient.FileChooserParams params) {
+        try {
+            Intent picker = params.createIntent();
+            picker.addCategory(Intent.CATEGORY_OPENABLE);
+            String[] acceptedTypes = normalizeAcceptTypes(params.getAcceptTypes());
+            if (acceptedTypes.length > 0) {
+                picker.setType(acceptedTypes.length == 1 ? acceptedTypes[0] : "*/*");
+                if (acceptedTypes.length > 1) picker.putExtra(Intent.EXTRA_MIME_TYPES, acceptedTypes);
+            } else {
+                picker.setType("*/*");
+            }
+            boolean allowMultiple = params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
+            picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple);
+            CharSequence chooserTitle = params.getTitle();
+            if (chooserTitle == null || chooserTitle.length() == 0) chooserTitle = getString(R.string.choose_file);
+            startActivityForResult(Intent.createChooser(picker, chooserTitle), REQ_FILE_CHOOSER);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            finishFileChooser(null);
+            toast(getString(R.string.file_picker_unavailable));
+        } catch (Exception e) {
+            finishFileChooser(null);
+            toast(getString(R.string.file_picker_unavailable));
+        }
+    }
+
+    private String[] normalizeAcceptTypes(String[] rawTypes) {
+        if (rawTypes == null || rawTypes.length == 0) return new String[0];
+        LinkedHashSet<String> types = new LinkedHashSet<>();
+        for (String raw : rawTypes) {
+            if (raw == null) continue;
+            String[] parts = raw.split(",");
+            for (String part : parts) {
+                String type = part.trim().toLowerCase(Locale.ROOT);
+                if (type.isEmpty() || "*".equals(type) || "*/*".equals(type)) continue;
+                if (type.startsWith(".")) {
+                    String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(type.substring(1));
+                    if (mime != null) types.add(mime);
+                } else if (type.matches("[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+*-]+")) {
+                    types.add(type);
+                }
+            }
+        }
+        return types.toArray(new String[0]);
+    }
+
+    private void finishFileChooser(Uri[] result) {
+        ValueCallback<Uri[]> callback = filePathCallback;
+        filePathCallback = null;
+        pendingFileChooserParams = null;
+        if (callback != null) callback.onReceiveValue(result);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_FILE_CHOOSER) {
+            Uri[] result = null;
+            WebChromeClient.FileChooserParams params = pendingFileChooserParams;
+            if (resultCode == RESULT_OK && params != null) {
+                try {
+                    result = params.parseResult(resultCode, data);
+                } catch (Exception ignored) {
+                }
+                if (result != null) {
+                    List<Uri> safeUris = new ArrayList<>();
+                    for (Uri uri : result) {
+                        if (uri != null && "content".equalsIgnoreCase(uri.getScheme())
+                                && !safeUris.contains(uri)) safeUris.add(uri);
+                    }
+                    result = safeUris.isEmpty() ? null : safeUris.toArray(new Uri[0]);
+                }
+            }
+            finishFileChooser(result);
+        }
     }
 
     // -------------------------------------------------------------- links/downloads
@@ -783,6 +880,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        finishFileChooser(null);
         handler.removeCallbacksAndMessages(null);
         if (webView != null) {
             webView.setWebChromeClient(null);
