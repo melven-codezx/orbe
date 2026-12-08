@@ -10,6 +10,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.view.View;
+import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 
 import androidx.test.core.app.ActivityScenario;
@@ -95,6 +96,49 @@ public class ThemeToggleInstrumentedTest {
     public void uploadAcceptTypesKeepMimeTypesAndMapExtensions() {
         assertArrayEquals(new String[]{"image/*", "image/jpeg", "application/pdf"},
                 MainActivity.normalizeAcceptTypes(new String[]{"image/*,.jpg,application/pdf"}));
+    }
+
+
+    @Test
+    public void fileChooserIntentHonorsAcceptedTypesAndMultipleMode() {
+        WebChromeClient.FileChooserParams multiple = new TestChooserParams(
+                new String[]{"image/png", "application/pdf"},
+                WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE);
+        Intent chooser = MainActivity.buildFileChooserIntent(multiple, "Choose a file");
+        assertEquals(Intent.ACTION_CHOOSER, chooser.getAction());
+        Intent picker = (Intent) chooser.getParcelableExtra(Intent.EXTRA_INTENT);
+        assertNotNull(picker);
+        assertEquals(Intent.ACTION_GET_CONTENT, picker.getAction());
+        assertEquals("*/*", picker.getType());
+        assertArrayEquals(new String[]{"image/png", "application/pdf"},
+                picker.getStringArrayExtra(Intent.EXTRA_MIME_TYPES));
+        assertTrue(picker.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false));
+
+        WebChromeClient.FileChooserParams single = new TestChooserParams(
+                new String[]{"application/pdf"}, WebChromeClient.FileChooserParams.MODE_OPEN);
+        Intent singlePicker = (Intent) MainActivity.buildFileChooserIntent(single, "Choose a file")
+                .getParcelableExtra(Intent.EXTRA_INTENT);
+        assertEquals("application/pdf", singlePicker.getType());
+        assertFalse(singlePicker.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, true));
+    }
+
+    private static final class TestChooserParams extends WebChromeClient.FileChooserParams {
+        private final String[] acceptTypes;
+        private final int mode;
+
+        TestChooserParams(String[] acceptTypes, int mode) {
+            this.acceptTypes = acceptTypes;
+            this.mode = mode;
+        }
+
+        @Override public Intent createIntent() {
+            return new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE);
+        }
+        @Override public String[] getAcceptTypes() { return acceptTypes; }
+        @Override public String getFilenameHint() { return null; }
+        @Override public int getMode() { return mode; }
+        @Override public CharSequence getTitle() { return "Choose a file"; }
+        @Override public boolean isCaptureEnabled() { return false; }
     }
 
     @Test

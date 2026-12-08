@@ -524,20 +524,8 @@ public class MainActivity extends Activity {
 
     private void launchFileChooser(WebChromeClient.FileChooserParams params) {
         try {
-            Intent picker = params.createIntent();
-            picker.addCategory(Intent.CATEGORY_OPENABLE);
-            String[] acceptedTypes = normalizeAcceptTypes(params.getAcceptTypes());
-            if (acceptedTypes.length > 0) {
-                picker.setType(acceptedTypes.length == 1 ? acceptedTypes[0] : "*/*");
-                if (acceptedTypes.length > 1) picker.putExtra(Intent.EXTRA_MIME_TYPES, acceptedTypes);
-            } else {
-                picker.setType("*/*");
-            }
-            boolean allowMultiple = params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
-            picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple);
-            CharSequence chooserTitle = params.getTitle();
-            if (chooserTitle == null || chooserTitle.length() == 0) chooserTitle = getString(R.string.choose_file);
-            startActivityForResult(Intent.createChooser(picker, chooserTitle), REQ_FILE_CHOOSER);
+            Intent chooser = buildFileChooserIntent(params, getString(R.string.choose_file));
+            startActivityForResult(chooser, REQ_FILE_CHOOSER);
         } catch (ActivityNotFoundException | SecurityException e) {
             finishFileChooser(null);
             toast(getString(R.string.file_picker_unavailable));
@@ -545,6 +533,24 @@ public class MainActivity extends Activity {
             finishFileChooser(null);
             toast(getString(R.string.file_picker_unavailable));
         }
+    }
+
+    static Intent buildFileChooserIntent(WebChromeClient.FileChooserParams params,
+                                         CharSequence fallbackTitle) {
+        Intent picker = params.createIntent();
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        String[] acceptedTypes = normalizeAcceptTypes(params.getAcceptTypes());
+        if (acceptedTypes.length > 0) {
+            picker.setType(acceptedTypes.length == 1 ? acceptedTypes[0] : "*/*");
+            if (acceptedTypes.length > 1) picker.putExtra(Intent.EXTRA_MIME_TYPES, acceptedTypes);
+        } else {
+            picker.setType("*/*");
+        }
+        boolean allowMultiple = params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
+        picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple);
+        CharSequence chooserTitle = params.getTitle();
+        if (chooserTitle == null || chooserTitle.length() == 0) chooserTitle = fallbackTitle;
+        return Intent.createChooser(picker, chooserTitle);
     }
 
     static String[] normalizeAcceptTypes(String[] rawTypes) {
