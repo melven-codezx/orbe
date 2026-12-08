@@ -4,6 +4,10 @@
     <string name="tagline">Central de comando</string>
     <string name="desktop_mode">Modo desktop</string>
     <string name="desktop_mode_desc">Layout de computador, como no Chrome</string>
+    <string name="theme_mode">Tema escuro</string>
+    <string name="theme_mode_desc">Ativado: escuro · desativado: claro</string>
+    <string name="dark_theme_on_toast">Tema escuro ativado</string>
+    <string name="dark_theme_off_toast">Tema claro ativado</string>
     <string name="clear_cache">Limpar cache</string>
     <string name="clearing">Limpando…</string>
     <string name="cache_cleared">Cache limpo</string>

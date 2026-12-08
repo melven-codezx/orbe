@@ -12,4 +12,13 @@
     <color name="orbe_track_off">#DCE0EE</color>
     <color name="orbe_ghost">#F0F1F8</color>
     <color name="orbe_ok">#12B981</color>
+    <color name="orbe_border_light">#1A0C1024</color>
+    <color name="orbe_dark_surface">#10131F</color>
+    <color name="orbe_dark_panel">#181C2A</color>
+    <color name="orbe_dark_chip">#242A3A</color>
+    <color name="orbe_dark_ink">#F4F5FB</color>
+    <color name="orbe_dark_ink_soft">#B8BED0</color>
+    <color name="orbe_dark_border">#343A4F</color>
+    <color name="orbe_dark_divider">#343A4F</color>
+    <color name="orbe_dark_icon">#2B3144</color>
 </resources>

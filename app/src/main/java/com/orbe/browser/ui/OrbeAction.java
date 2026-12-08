@@ -46,6 +46,8 @@ public class OrbeAction extends View {
     private String idleLabel = "";
     private Drawable icon;
     private int tint = 0xFFFFFFFF;
+    private int ghostColor = C_GHOST;
+    private int ghostInk = C_INK;
     private int style = STYLE_PRIMARY;
     private int state = STATE_IDLE;
     private float spin;
@@ -73,11 +75,22 @@ public class OrbeAction extends View {
         this.label = label;
         this.idleLabel = label;
         this.style = style;
-        this.tint = style == STYLE_PRIMARY ? 0xFFFFFFFF : C_INK;
+        this.tint = style == STYLE_PRIMARY ? 0xFFFFFFFF : ghostInk;
         this.icon = getResources().getDrawable(iconRes, getContext().getTheme());
         if (icon != null) {
             icon = icon.mutate();
             icon.setTint(tint);
+        }
+        invalidate();
+    }
+
+    /** Aplica as cores do tema ao estilo ghost sem alterar o botão principal. */
+    public void setThemeColors(int ghostBackground, int ghostText) {
+        ghostColor = ghostBackground;
+        ghostInk = ghostText;
+        if (style == STYLE_GHOST) {
+            tint = ghostText;
+            if (icon != null) icon.setTint(tint);
         }
         invalidate();
     }
@@ -150,14 +163,14 @@ public class OrbeAction extends View {
         if (w <= 0 || h <= 0) return;
         if (style == STYLE_GHOST) {
             bgPaint.setShader(null);
-            bgPaint.setColor(blend(C_GHOST, C_OK, successBlend * 0.18f));
+            bgPaint.setColor(blend(ghostColor, C_OK, successBlend * 0.18f));
         } else {
             bgPaint.setShader(new LinearGradient(0, 0, w, h,
                     blend(C_A, C_OK, successBlend), blend(C_B, C_OK, successBlend * 0.85f),
                     Shader.TileMode.CLAMP));
         }
         textPaint.setColor(style == STYLE_GHOST
-                ? blend(C_INK, C_OK, successBlend)
+                ? blend(ghostInk, C_OK, successBlend)
                 : 0xFFFFFFFF);
     }
 

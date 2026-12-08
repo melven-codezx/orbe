@@ -4,10 +4,13 @@ import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
@@ -50,6 +53,7 @@ public class MainActivity extends Activity {
     private static final String HOME_URL = "https://www.google.com/";
     private static final String PREFS = "orbe_prefs";
     private static final String K_DESKTOP = "desktop_mode";
+    private static final String K_DARK_THEME = "dark_theme";
     private static final String K_FAB_X = "fab_x";
     private static final String K_FAB_Y = "fab_y";
 
@@ -67,13 +71,17 @@ public class MainActivity extends Activity {
     private View root, scrim, panel, progressBar;
     private View uiLayer;
     private OrbeFab fab;
-    private OrbeSwitch switchDesktop;
+    private OrbeSwitch switchDesktop, switchDarkTheme;
+    private View rowDesktop, rowTheme, rowStatus, panelDivider;
+    private ImageView iconDesktop, iconTheme;
     private OrbeAction btnClear, btnHome;
     private ImageView btnClose, btnReload;
-    private TextView title, subtitle, lblDesktop, lblDesktopDesc, lblStatusTitle, lblStatusDesc;
+    private TextView title, subtitle, lblDesktop, lblDesktopDesc, lblTheme, lblThemeDesc,
+            lblStatusTitle, lblStatusDesc;
 
     private SharedPreferences prefs;
     private boolean desktopMode;
+    private boolean darkTheme;
     private boolean panelOpen;
     private ValueAnimator progressAnim;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -95,6 +103,10 @@ public class MainActivity extends Activity {
         switchDesktop.setChecked(desktopMode, false, false);
         applyDesktopMode(desktopMode, false);
 
+        darkTheme = prefs.getBoolean(K_DARK_THEME, false);
+        switchDarkTheme.setChecked(darkTheme, false, false);
+        applyTheme(darkTheme);
+
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {
@@ -112,6 +124,13 @@ public class MainActivity extends Activity {
         panel = findViewById(R.id.panel);
         fab = findViewById(R.id.fab);
         switchDesktop = findViewById(R.id.switchDesktop);
+        switchDarkTheme = findViewById(R.id.switchDarkTheme);
+        rowDesktop = findViewById(R.id.rowDesktop);
+        rowTheme = findViewById(R.id.rowTheme);
+        rowStatus = findViewById(R.id.rowStatus);
+        panelDivider = findViewById(R.id.panelDivider);
+        iconDesktop = findViewById(R.id.iconDesktop);
+        iconTheme = findViewById(R.id.iconTheme);
         btnClear = findViewById(R.id.btnClear);
         btnHome = findViewById(R.id.btnHome);
         btnClose = findViewById(R.id.btnClose);
@@ -120,6 +139,8 @@ public class MainActivity extends Activity {
         subtitle = findViewById(R.id.subtitle);
         lblDesktop = findViewById(R.id.lblDesktop);
         lblDesktopDesc = findViewById(R.id.lblDesktopDesc);
+        lblTheme = findViewById(R.id.lblTheme);
+        lblThemeDesc = findViewById(R.id.lblThemeDesc);
         lblStatusTitle = findViewById(R.id.lblStatusTitle);
         lblStatusDesc = findViewById(R.id.lblStatusDesc);
     }
@@ -129,6 +150,8 @@ public class MainActivity extends Activity {
         subtitle.setTypeface(Ui.font(this, true));
         lblDesktop.setTypeface(Ui.font(this, true));
         lblDesktopDesc.setTypeface(Ui.font(this, false));
+        lblTheme.setTypeface(Ui.font(this, true));
+        lblThemeDesc.setTypeface(Ui.font(this, false));
         lblStatusTitle.setTypeface(Ui.font(this, true));
         lblStatusDesc.setTypeface(Ui.font(this, false));
 
@@ -275,6 +298,78 @@ public class MainActivity extends Activity {
         progressAnim.start();
     }
 
+    // --------------------------------------------------------------- aparência
+
+    /** Atualiza a interface do Orbe; o conteúdo dos sites mantém o tema do próprio site. */
+    private void applyTheme(boolean dark) {
+        darkTheme = dark;
+        int surfaceColor = getColor(dark ? R.color.orbe_dark_surface : R.color.orbe_surface);
+        int panelColor = getColor(dark ? R.color.orbe_dark_panel : R.color.orbe_card);
+        int chipColor = getColor(dark ? R.color.orbe_dark_chip : R.color.orbe_ghost);
+        int inkColor = getColor(dark ? R.color.orbe_dark_ink : R.color.orbe_ink);
+        int secondaryColor = getColor(dark ? R.color.orbe_dark_ink_soft : R.color.orbe_ink_soft);
+        int borderColor = getColor(dark ? R.color.orbe_dark_border : R.color.orbe_border_light);
+        int iconBackgroundColor = getColor(dark ? R.color.orbe_dark_icon : R.color.orbe_ghost);
+        int dividerColor = getColor(dark ? R.color.orbe_dark_divider : R.color.orbe_border_light);
+
+        root.setBackgroundColor(surfaceColor);
+        webView.setBackgroundColor(surfaceColor);
+        panel.setBackground(roundedBackground(panelColor, 28f, borderColor, 1f));
+        rowDesktop.setBackground(roundedBackground(chipColor, 999f, 0, 0f));
+        rowTheme.setBackground(roundedBackground(chipColor, 999f, 0, 0f));
+        rowStatus.setBackground(roundedBackground(chipColor, 999f, 0, 0f));
+        panelDivider.setBackgroundColor(dividerColor);
+
+        title.setTextColor(inkColor);
+        subtitle.setTextColor(secondaryColor);
+        lblDesktop.setTextColor(inkColor);
+        lblDesktopDesc.setTextColor(secondaryColor);
+        lblTheme.setTextColor(inkColor);
+        lblThemeDesc.setTextColor(secondaryColor);
+        lblStatusTitle.setTextColor(inkColor);
+
+        btnReload.setBackgroundTintList(ColorStateList.valueOf(iconBackgroundColor));
+        btnClose.setBackgroundTintList(ColorStateList.valueOf(iconBackgroundColor));
+        btnReload.setImageTintList(ColorStateList.valueOf(inkColor));
+        btnClose.setImageTintList(ColorStateList.valueOf(inkColor));
+        iconDesktop.setImageTintList(ColorStateList.valueOf(inkColor));
+        iconTheme.setImageTintList(ColorStateList.valueOf(inkColor));
+
+        switchDesktop.setDarkTheme(dark);
+        switchDarkTheme.setDarkTheme(dark);
+        btnClear.setThemeColors(chipColor, inkColor);
+        btnHome.setThemeColors(chipColor, inkColor);
+
+        getWindow().setStatusBarColor(surfaceColor);
+        getWindow().setNavigationBarColor(surfaceColor);
+        View decor = getWindow().getDecorView();
+        int systemUi = decor.getSystemUiVisibility();
+        if (dark) {
+            systemUi &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        } else {
+            systemUi |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (dark) {
+                systemUi &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            } else {
+                systemUi |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+        }
+        decor.setSystemUiVisibility(systemUi);
+        refreshDeviceStatus();
+    }
+
+    private GradientDrawable roundedBackground(int color, float radiusDp, int strokeColor, float strokeWidthDp) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(Ui.dp(this, radiusDp));
+        if (strokeWidthDp > 0f) {
+            drawable.setStroke(Math.max(1, Math.round(Ui.dp(this, strokeWidthDp))), strokeColor);
+        }
+        return drawable;
+    }
+
     // ------------------------------------------------------------- modo desktop
 
     private String desktopUserAgent() {
@@ -313,6 +408,12 @@ public class MainActivity extends Activity {
     // -------------------------------------------------------------------- painel
 
     private void setupPanel() {
+        switchDarkTheme.setOnChangeListener(checked -> {
+            prefs.edit().putBoolean(K_DARK_THEME, checked).apply();
+            applyTheme(checked);
+            toast(getString(checked ? R.string.dark_theme_on_toast : R.string.dark_theme_off_toast));
+        });
+
         switchDesktop.setOnChangeListener(checked -> {
             applyDesktopMode(checked, true);
             toast(checked ? getString(R.string.desktop_on_toast) : getString(R.string.desktop_off_toast));
@@ -345,6 +446,7 @@ public class MainActivity extends Activity {
         }
         panelOpen = true;
         switchDesktop.setChecked(desktopMode, false, false);
+        switchDarkTheme.setChecked(darkTheme, false, false);
         refreshDeviceStatus();
         panel.setVisibility(View.VISIBLE);
         scrim.setVisibility(View.VISIBLE);

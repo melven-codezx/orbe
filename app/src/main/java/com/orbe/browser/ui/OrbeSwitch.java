@@ -56,6 +56,12 @@ public class OrbeSwitch extends View {
         this.listener = l;
     }
 
+    /** Escurece o trilho inativo para manter contraste no tema escuro. */
+    public void setDarkTheme(boolean dark) {
+        offPaint.setColor(dark ? 0xFF42495D : OFF);
+        invalidate();
+    }
+
     public boolean isChecked() {
         return checked;
     }
