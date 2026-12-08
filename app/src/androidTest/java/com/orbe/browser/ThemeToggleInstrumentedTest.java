@@ -92,12 +92,23 @@ public class ThemeToggleInstrumentedTest {
 
     @Test
     public void copyLinkCopiesTheCurrentPageAddress() {
+        String expectedUrl = "https://example.invalid/orbe-copy-link-test";
         ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class);
         try {
+            scenario.onActivity(activity ->
+                    ((WebView) activity.findViewById(R.id.webView)).loadUrl(expectedUrl));
+
+            long deadline = SystemClock.elapsedRealtime() + 5000L;
+            final String[] currentUrl = {null};
+            while (!expectedUrl.equals(currentUrl[0])
+                    && SystemClock.elapsedRealtime() < deadline) {
+                scenario.onActivity(activity -> currentUrl[0] =
+                        ((WebView) activity.findViewById(R.id.webView)).getUrl());
+                if (!expectedUrl.equals(currentUrl[0])) SystemClock.sleep(100L);
+            }
+            assertEquals("WebView did not reach the test URL", expectedUrl, currentUrl[0]);
+
             scenario.onActivity(activity -> {
-                String expectedUrl = "https://example.com/orbe-copy-link-test";
-                WebView webView = activity.findViewById(R.id.webView);
-                webView.loadUrl(expectedUrl);
                 activity.findViewById(R.id.fab).performClick();
                 activity.findViewById(R.id.btnCopyLink).performClick();
 
