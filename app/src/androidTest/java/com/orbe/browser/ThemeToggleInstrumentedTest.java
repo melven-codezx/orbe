@@ -2,6 +2,7 @@ package com.orbe.browser;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -62,4 +63,19 @@ public class ThemeToggleInstrumentedTest {
                     .edit().remove(DARK_THEME_KEY).commit();
         }
     }
+    @Test
+    public void downloadsScreenOpensWithLiveListContainer() {
+        ActivityScenario<DownloadsActivity> scenario = ActivityScenario.launch(DownloadsActivity.class);
+        try {
+            scenario.onActivity(activity -> {
+                assertNotNull(activity.findViewById(R.id.downloadsTitle));
+                assertNotNull(activity.findViewById(R.id.downloadsSummary));
+                assertNotNull(activity.findViewById(R.id.downloadsList));
+                assertNotNull(activity.findViewById(R.id.downloadsEmpty));
+            });
+        } finally {
+            scenario.close();
+        }
+    }
+
 }

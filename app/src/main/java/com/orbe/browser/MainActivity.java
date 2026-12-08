@@ -2,6 +2,9 @@ package com.orbe.browser;
 
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.app.DownloadManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
@@ -23,6 +26,7 @@ import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.webkit.CookieManager;
+import android.webkit.URLUtil;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -74,7 +78,7 @@ public class MainActivity extends Activity {
     private OrbeSwitch switchDesktop, switchDarkTheme;
     private View rowDesktop, rowTheme, rowStatus, panelDivider;
     private ImageView iconDesktop, iconTheme;
-    private OrbeAction btnClear, btnHome;
+    private OrbeAction btnClear, btnHome, btnCopyLink, btnDownloads;
     private ImageView btnClose, btnReload;
     private TextView title, subtitle, lblDesktop, lblDesktopDesc, lblTheme, lblThemeDesc,
             lblStatusTitle, lblStatusDesc;
@@ -133,6 +137,8 @@ public class MainActivity extends Activity {
         iconTheme = findViewById(R.id.iconTheme);
         btnClear = findViewById(R.id.btnClear);
         btnHome = findViewById(R.id.btnHome);
+        btnCopyLink = findViewById(R.id.btnCopyLink);
+        btnDownloads = findViewById(R.id.btnDownloads);
         btnClose = findViewById(R.id.btnClose);
         btnReload = findViewById(R.id.btnReload);
         title = findViewById(R.id.title);
@@ -157,6 +163,8 @@ public class MainActivity extends Activity {
 
         btnClear.setup(getString(R.string.clear_cache), R.drawable.ic_broom, OrbeAction.STYLE_PRIMARY);
         btnHome.setup(getString(R.string.back_to_google), R.drawable.ic_home, OrbeAction.STYLE_GHOST);
+        btnCopyLink.setup(getString(R.string.copy_link), R.drawable.ic_copy, OrbeAction.STYLE_GHOST);
+        btnDownloads.setup(getString(R.string.open_downloads), R.drawable.ic_downloads, OrbeAction.STYLE_GHOST);
     }
 
     private void setupInsets() {
@@ -236,6 +244,8 @@ public class MainActivity extends Activity {
                 animateProgress(newProgress);
             }
         });
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) ->
+                startDownload(url, userAgent, contentDisposition, mimeType));
     }
 
     /** Links especiais (tel:, mailto:, whatsapp:, intent:) vão para o app certo. */
@@ -339,6 +349,8 @@ public class MainActivity extends Activity {
         switchDarkTheme.setDarkTheme(dark);
         btnClear.setThemeColors(chipColor, inkColor);
         btnHome.setThemeColors(chipColor, inkColor);
+        btnCopyLink.setThemeColors(chipColor, inkColor);
+        btnDownloads.setThemeColors(chipColor, inkColor);
 
         getWindow().setStatusBarColor(surfaceColor);
         getWindow().setNavigationBarColor(surfaceColor);
@@ -419,6 +431,12 @@ public class MainActivity extends Activity {
             toast(checked ? getString(R.string.desktop_on_toast) : getString(R.string.desktop_off_toast));
         });
 
+        btnCopyLink.setOnClickListener(v -> copyCurrentLink());
+        btnDownloads.setOnClickListener(v -> {
+            closePanel();
+            startActivity(new Intent(MainActivity.this, DownloadsActivity.class));
+        });
+
         btnClear.setOnClickListener(v -> clearEverything());
 
         btnHome.setOnClickListener(v -> {
@@ -478,6 +496,120 @@ public class MainActivity extends Activity {
         scrim.animate().alpha(0f).setDuration(190)
                 .withEndAction(() -> scrim.setVisibility(View.GONE)).start();
         fab.setOpen(false);
+    }
+
+    // -------------------------------------------------------------- links/downloads
+
+    private void copyCurrentLink() {
+        String currentUrl = webView == null ? null : webView.getUrl();
+        Uri uri = currentUrl == null ? null : Uri.parse(currentUrl);
+        String scheme = uri == null ? "" : String.valueOf(uri.getScheme()).toLowerCase(Locale.ROOT);
+        if (currentUrl == null || !("http".equals(scheme) || "https".equals(scheme))) {
+            toast(getString(R.string.no_link_to_copy));
+            return;
+        }
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard == null) {
+            toast(getString(R.string.no_link_to_copy));
+            return;
+        }
+        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), currentUrl));
+        closePanel();
+        toast(getString(R.string.link_copied));
+    }
+
+    private void startDownload(String url, String userAgent, String contentDisposition, String mimeType) {
+        if (url == null) {
+            toast(getString(R.string.download_link_unsupported));
+            return;
+        }
+        Uri uri;
+        try {
+            uri = Uri.parse(url);
+        } catch (Exception e) {
+            toast(getString(R.string.download_link_unsupported));
+            return;
+        }
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        if (!("http".equals(scheme) || "https".equals(scheme))) {
+            toast(getString(R.string.download_link_unsupported));
+            return;
+        }
+
+        DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        if (manager == null) {
+            toast(getString(R.string.download_start_error));
+            return;
+        }
+
+        String guessedName = URLUtil.guessFileName(url, contentDisposition, mimeType);
+        String fileName = uniqueDownloadFilename(sanitizeDownloadFilename(guessedName));
+        try {
+            DownloadManager.Request request = new DownloadManager.Request(uri);
+            request.setTitle(fileName);
+            request.setDescription(getString(R.string.download_description));
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            if (mimeType != null && !mimeType.trim().isEmpty()) {
+                request.setMimeType(mimeType);
+            }
+            String effectiveUserAgent = userAgent;
+            if (effectiveUserAgent == null || effectiveUserAgent.trim().isEmpty()) {
+                effectiveUserAgent = webView.getSettings().getUserAgentString();
+            }
+            if (effectiveUserAgent != null && !effectiveUserAgent.isEmpty()) {
+                request.addRequestHeader("User-Agent", effectiveUserAgent);
+            }
+            String cookie = CookieManager.getInstance().getCookie(url);
+            if (cookie != null && !cookie.isEmpty()) {
+                request.addRequestHeader("Cookie", cookie);
+            }
+            String referer = webView.getUrl();
+            if (referer != null && (referer.startsWith("http://") || referer.startsWith("https://"))) {
+                request.addRequestHeader("Referer", referer);
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+            } else {
+                request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, fileName);
+            }
+            manager.enqueue(request);
+            toast(getString(R.string.download_started, fileName));
+        } catch (Exception e) {
+            toast(getString(R.string.download_start_error));
+        }
+    }
+
+    private String sanitizeDownloadFilename(String candidate) {
+        if (candidate == null) candidate = "";
+        StringBuilder safe = new StringBuilder(candidate.length());
+        for (int i = 0; i < candidate.length(); i++) {
+            char c = candidate.charAt(i);
+            boolean unsafe = c < 32 || c == 127 || c == '/' || c == '\\' || c == ':'
+                    || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|';
+            safe.append(unsafe ? '_' : c);
+        }
+        String result = safe.toString().trim();
+        if (result.isEmpty() || ".".equals(result) || "..".equals(result)) {
+            result = "orbe-download-" + System.currentTimeMillis();
+        }
+        return result;
+    }
+
+    @SuppressWarnings("deprecation")
+    private String uniqueDownloadFilename(String fileName) {
+        File directory = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                ? Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                : getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (directory == null || !new File(directory, fileName).exists()) return fileName;
+
+        int dot = fileName.lastIndexOf('.');
+        String stem = dot > 0 ? fileName.substring(0, dot) : fileName;
+        String extension = dot > 0 ? fileName.substring(dot) : "";
+        for (int index = 2; index < 10000; index++) {
+            String candidate = stem + " (" + index + ")" + extension;
+            if (!new File(directory, candidate).exists()) return candidate;
+        }
+        return stem + "-" + System.currentTimeMillis() + extension;
     }
 
     // ------------------------------------------------------------------ limpeza
