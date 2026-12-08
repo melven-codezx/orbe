@@ -47,6 +47,8 @@ import com.orbe.browser.ui.OrbeSwitch;
 
 import java.io.File;
 import java.util.Locale;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.LinkedHashSet;
 import java.util.ArrayList;
 import java.util.List;
@@ -66,6 +68,7 @@ public class MainActivity extends Activity {
     private static final String K_DARK_THEME = "dark_theme";
     private static final String K_FAB_X = "fab_x";
     private static final String K_FAB_Y = "fab_y";
+    private static final String K_DOWNLOAD_IDS = "download_ids";
     private static final int REQ_FILE_CHOOSER = 1002;
 
     private static final String DESKTOP_CSS_JS =
@@ -544,7 +547,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private String[] normalizeAcceptTypes(String[] rawTypes) {
+    static String[] normalizeAcceptTypes(String[] rawTypes) {
         if (rawTypes == null || rawTypes.length == 0) return new String[0];
         LinkedHashSet<String> types = new LinkedHashSet<>();
         for (String raw : rawTypes) {
@@ -669,11 +672,23 @@ public class MainActivity extends Activity {
             } else {
                 request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, fileName);
             }
-            manager.enqueue(request);
+            long downloadId = manager.enqueue(request);
+            if (downloadId <= 0L) {
+                toast(getString(R.string.download_start_error));
+                return;
+            }
+            rememberDownload(downloadId);
             toast(getString(R.string.download_started, fileName));
         } catch (Exception e) {
             toast(getString(R.string.download_start_error));
         }
+    }
+
+    private void rememberDownload(long downloadId) {
+        Set<String> currentIds = prefs.getStringSet(K_DOWNLOAD_IDS, null);
+        Set<String> updatedIds = currentIds == null ? new HashSet<>() : new HashSet<>(currentIds);
+        updatedIds.add(Long.toString(downloadId));
+        prefs.edit().putStringSet(K_DOWNLOAD_IDS, updatedIds).apply();
     }
 
     private String sanitizeDownloadFilename(String candidate) {

@@ -1,12 +1,16 @@
 package com.orbe.browser;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.view.View;
+import android.webkit.WebView;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -63,6 +67,36 @@ public class ThemeToggleInstrumentedTest {
                     .edit().remove(DARK_THEME_KEY).commit();
         }
     }
+
+    @Test
+    public void copyLinkCopiesTheCurrentPageAddress() {
+        ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class);
+        try {
+            scenario.onActivity(activity -> {
+                String expectedUrl = "https://example.com/orbe-copy-link-test";
+                WebView webView = activity.findViewById(R.id.webView);
+                webView.loadUrl(expectedUrl);
+                activity.findViewById(R.id.fab).performClick();
+                activity.findViewById(R.id.btnCopyLink).performClick();
+
+                ClipboardManager clipboard = (ClipboardManager)
+                        activity.getSystemService(Context.CLIPBOARD_SERVICE);
+                assertNotNull(clipboard);
+                ClipData clip = clipboard.getPrimaryClip();
+                assertNotNull(clip);
+                assertEquals(expectedUrl, clip.getItemAt(0).getText().toString());
+            });
+        } finally {
+            scenario.close();
+        }
+    }
+
+    @Test
+    public void uploadAcceptTypesKeepMimeTypesAndMapExtensions() {
+        assertArrayEquals(new String[]{"image/*", "image/jpeg", "application/pdf"},
+                MainActivity.normalizeAcceptTypes(new String[]{"image/*,.jpg,application/pdf"}));
+    }
+
     @Test
     public void downloadsScreenOpensWithLiveListContainer() {
         ActivityScenario<DownloadsActivity> scenario = ActivityScenario.launch(DownloadsActivity.class);

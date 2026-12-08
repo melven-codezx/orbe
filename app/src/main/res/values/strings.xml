@@ -47,5 +47,6 @@
     <string name="download_cancel">Cancelar</string>
     <string name="download_remove">Remover</string>
     <string name="download_open">Abrir</string>
+    <string name="download_open_error">Não foi possível abrir este ficheiro. Verifique se existe uma aplicação compatível.</string>
     <string name="back">Voltar</string>
 </resources>

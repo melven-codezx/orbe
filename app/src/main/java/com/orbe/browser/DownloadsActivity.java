@@ -25,6 +25,8 @@ import android.webkit.MimeTypeMap;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 
@@ -33,6 +35,7 @@ public class DownloadsActivity extends Activity {
 
     private static final String PREFS = "orbe_prefs";
     private static final String K_DARK_THEME = "dark_theme";
+    private static final String K_DOWNLOAD_IDS = "download_ids";
 
     private View root;
     private ImageView btnBack, btnRefresh;
@@ -141,9 +144,26 @@ public class DownloadsActivity extends Activity {
 
         int oldScrollY = scrollView.getScrollY();
         List<DownloadItem> items = new ArrayList<>();
+        Set<String> storedIds = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getStringSet(K_DOWNLOAD_IDS, null);
+        List<Long> trackedIds = new ArrayList<>();
+        if (storedIds != null) {
+            for (String value : storedIds) {
+                try {
+                    long id = Long.parseLong(value);
+                    if (id > 0L) trackedIds.add(id);
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        long[] queryIds = new long[trackedIds.size()];
+        for (int i = 0; i < trackedIds.size(); i++) queryIds[i] = trackedIds.get(i);
+
         Cursor cursor = null;
         try {
-            cursor = downloadManager.query(new DownloadManager.Query());
+            if (queryIds.length > 0) {
+                cursor = downloadManager.query(new DownloadManager.Query().setFilterById(queryIds));
+            }
             if (cursor != null && cursor.moveToFirst()) {
                 do {
                     items.add(new DownloadItem(
@@ -278,15 +298,23 @@ public class DownloadsActivity extends Activity {
         action.setFocusable(true);
         action.setOnClickListener(v -> {
             if (item.status == DownloadManager.STATUS_SUCCESSFUL) openDownload(item.id);
-            else {
-                downloadManager.remove(item.id);
-                refreshDownloads();
-            }
+            else removeDownload(item.id);
         });
         footer.addView(action, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         card.addView(footer);
         return card;
+    }
+
+    private void removeDownload(long id) {
+        if (downloadManager != null) downloadManager.remove(id);
+        Set<String> currentIds = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getStringSet(K_DOWNLOAD_IDS, null);
+        Set<String> updatedIds = currentIds == null ? new HashSet<>() : new HashSet<>(currentIds);
+        updatedIds.remove(Long.toString(id));
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putStringSet(K_DOWNLOAD_IDS, updatedIds).apply();
+        refreshDownloads();
     }
 
     private String statusText(DownloadItem item) {
